@@ -45,11 +45,8 @@ $ psql -h 10.3.3.3 -U postgres -d testdb -f timesysins.sql
 
 
 ## remove additional characters from the file
-$ sed -i 's/^.*\(insert)/)\1/' timesysins.sql 
+$  sed -i 's/^.*\( insert \)/\1/' timesysins.sql 
 
-/mnt/disks/data/workloadcapture$ sed -i 's/^.*insert/\1/' timesysins.sql 
-
-sed -i 's/^.*insert/\1/' timesysins.sql 
 
 ## at this point the data will be in the order of id 
 
