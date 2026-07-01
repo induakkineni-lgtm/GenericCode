@@ -35,17 +35,15 @@ end loop;
 end;
 $$;
 
-
+## execute the file to generate the data
 $ export PGPASSWORD=<userpassword>
 $ psql -h 10.3.3.3 -U postgres -d testdb -f timesys.sql 2>timesysins.sql
 
-## to insert the rows into the table in the DBTM primary instance 
-
-$ psql -h 10.3.3.3 -U postgres -d testdb -f timesysins.sql
-
-
-## remove additional characters from the file
+## remove additional characters from the file before the key word 'insert'
 $  sed -i 's/^.*\( insert \)/\1/' timesysins.sql 
+	
+## to insert the rows into the table in the DBTM primary instance 
+$ psql -h 10.3.3.3 -U postgres -d testdb -f timesysins.sql
 
 
 ## at this point the data will be in the order of id 
