@@ -1,0 +1,337 @@
+1. Setup Schema, Extension, and Tables
+
+-- Enable pg_partman
+CREATE SCHEMA IF NOT EXISTS partman;
+CREATE EXTENSION IF NOT EXISTS pg_partman SCHEMA partman;
+
+-- Products catalog
+CREATE TABLE public.products (
+ product_id SERIAL PRIMARY KEY,
+ name       TEXT NOT NULL,
+ category   TEXT NOT NULL,
+ price      NUMERIC NOT NULL
+);
+
+-- Partitioned Orders table (PK includes partition key order_time)
+CREATE TABLE public.orders (
+ order_id   SERIAL,
+ product_id INT REFERENCES public.products(product_id),
+ quantity   INT NOT NULL,
+ order_time TIMESTAMP NOT NULL DEFAULT now(),
+ PRIMARY KEY (order_id, order_time)
+) PARTITION BY RANGE (order_time);
+-- Optional: index on product_id for joins
+CREATE INDEX idx_orders_product_id ON public.orders (product_id);
+
+
+2. Register public.orders with pg_partman
+Start partitions 10 days in the past (p_start_partition) and pre-create 4 days ahead (p_premake => 4):
+
+SELECT partman.create_parent(
+   p_parent_table    => 'public.orders',
+   p_control         => 'order_time',
+   p_interval        => '1 day',
+   p_premake         => 4,
+   p_start_partition => (CURRENT_DATE - INTERVAL '10 days')::text
+);
+-- Note: If using pg_partman 4.x, add: p_type => 'native'
+
+
+3. Insert Sample Products and Test Data (Including Old & Current Orders)
+
+-- Insert sample products
+INSERT INTO public.products (name, category, price) VALUES
+ ('iPhone', 'Electronics', 999),
+ ('MacBook', 'Electronics', 1999),
+ ('iPad', 'Electronics', 599),
+ ('AirPods', 'Electronics', 199),
+ ('T-shirt', 'Apparel', 20),
+ ('Jeans', 'Apparel', 80),
+ ('Coffee Mug', 'Home', 15),
+ ('Desk Lamp', 'Home', 45);
+
+
+
+INSERT INTO public.products (name, category, price) VALUES
+  ('Apple Watch', 'Electronics', 399),
+  ('Bluetooth Speaker', 'Electronics', 129),
+  ('USB-C Hub', 'Electronics', 49),
+  ('Mechanical Keyboard', 'Electronics', 149),
+  ('Wireless Mouse', 'Electronics', 59),
+  ('4K Monitor', 'Electronics', 449),
+  ('Hoodie', 'Apparel', 55),
+  ('Sneakers', 'Apparel', 110),
+  ('Jacket', 'Apparel', 150),
+  ('Baseball Cap', 'Apparel', 25),
+  ('Wool Socks', 'Apparel', 18),
+  ('Backpack', 'Apparel', 75),
+  ('Throw Blanket', 'Home', 35),
+  ('Wall Clock', 'Home', 30),
+  ('Bookshelf', 'Home', 180),
+  ('Standing Desk', 'Home', 399),
+  ('Office Chair', 'Home', 249),
+  ('Espresso Machine', 'Kitchen', 299),
+  ('Blender', 'Kitchen', 89),
+  ('Water Bottle', 'Kitchen', 24),
+  ('Cast Iron Skillet', 'Kitchen', 40),
+  ('Yoga Mat', 'Sports', 35),
+  ('Dumbbell Set', 'Sports', 120),
+  ('Running Shorts', 'Sports', 45);
+
+
+INSERT INTO public.products (name, category, price) VALUES
+  ('Noise-Canceling Headphones', 'Electronics', 299),
+  ('Webcam HD', 'Electronics', 79),
+  ('External SSD 1TB', 'Electronics', 109),
+  ('Smart Plug', 'Electronics', 22),
+  ('Tablet Stand', 'Electronics', 34),
+  ('Portable Charger', 'Electronics', 45),
+  ('Wireless Earbuds', 'Electronics', 149),
+  ('Surge Protector', 'Electronics', 28),
+  ('Polo Shirt', 'Apparel', 38),
+  ('Chinos', 'Apparel', 65),
+  ('Raincoat', 'Apparel', 120),
+  ('Beanie', 'Apparel', 19),
+  ('Leather Belt', 'Apparel', 42),
+  ('Running Shoes', 'Apparel', 130),
+  ('Sunglasses', 'Apparel', 85),
+  ('Canvas Tote', 'Apparel', 28),
+  ('Tablecloth', 'Home', 26),
+  ('Ceramic Vase', 'Home', 32),
+  ('Floor Rug', 'Home', 160),
+  ('Scented Candle', 'Home', 22),
+  ('Picture Frame', 'Home', 18),
+  ('Laundry Basket', 'Home', 35),
+  ('Air Purifier', 'Home', 199),
+  ('Bedside Table', 'Home', 115),
+  ('Toaster Oven', 'Kitchen', 110),
+  ('Chef Knife', 'Kitchen', 75),
+  ('Cutting Board', 'Kitchen', 29),
+  ('French Press', 'Kitchen', 38),
+  ('Nonstick Pan', 'Kitchen', 52),
+  ('Mixing Bowls Set', 'Kitchen', 36),
+  ('Kettle', 'Kitchen', 48),
+  ('Dish Rack', 'Kitchen', 33),
+  ('Kettlebell 15lb', 'Sports', 42),
+  ('Jump Rope', 'Sports', 16),
+  ('Cycling Helmet', 'Sports', 85),
+  ('Foam Roller', 'Sports', 28),
+  ('Camping Tent', 'Outdoor', 220),
+  ('Sleeping Bag', 'Outdoor', 95),
+  ('Hiking Boots', 'Outdoor', 145),
+  ('Flashlight', 'Outdoor', 25);
+
+
+
+INSERT INTO public.products (name, category, price) VALUES
+  ('Notebook Set', 'Office', 14),
+  ('Fountain Pen', 'Office', 35),
+  ('Desk Organizer', 'Office', 27),
+  ('Whiteboard', 'Office', 65),
+  ('Paper Shredder', 'Office', 95),
+  ('Laptop Sleeve', 'Office', 32),
+  ('Monitor Arm', 'Office', 89),
+  ('Ergonomic Footrest', 'Office', 44),
+  ('Moisturizer', 'Beauty', 28),
+  ('Sunscreen SPF 50', 'Beauty', 22),
+  ('Lip Balm Pack', 'Beauty', 12),
+  ('Hair Dryer', 'Beauty', 79),
+  ('Electric Toothbrush', 'Beauty', 89),
+  ('Face Serum', 'Beauty', 45),
+  ('SQL Performance Guide', 'Books', 49),
+  ('Distributed Systems', 'Books', 58),
+  ('PostgreSQL Internals', 'Books', 54),
+  ('Sci-Fi Anthology', 'Books', 24),
+  ('Cookbook', 'Books', 32),
+  ('Travel Atlas', 'Books', 29),
+  ('Dog Leash', 'Pet Supplies', 21),
+  ('Cat Scratching Post', 'Pet Supplies', 48),
+  ('Pet Food Bowl', 'Pet Supplies', 19),
+  ('Pet Bed', 'Pet Supplies', 64),
+  ('Chew Toy', 'Pet Supplies', 14),
+  ('Pet Grooming Brush', 'Pet Supplies', 18),
+  ('Carry-On Suitcase', 'Travel', 185),
+  ('Packing Cubes', 'Travel', 34),
+  ('Neck Pillow', 'Travel', 26),
+  ('Luggage Scale', 'Travel', 18),
+  ('Travel Adapter', 'Travel', 29),
+  ('Passport Holder', 'Travel', 22),
+  ('Garden Hose', 'Garden', 46),
+  ('Pruning Shears', 'Garden', 24),
+  ('Watering Can', 'Garden', 20),
+  ('Planter Pot', 'Garden', 35),
+  ('Potting Soil 20lb', 'Garden', 16),
+  ('Solar Path Lights', 'Garden', 52),
+  ('Car Phone Mount', 'Automotive', 25),
+  ('Tire Pressure Gauge', 'Automotive', 15),
+  ('Jump Starter', 'Automotive', 89),
+  ('Dash Cam', 'Automotive', 119),
+  ('Microfiber Towels', 'Automotive', 17),
+  ('Trunk Organizer', 'Automotive', 38),
+  ('Board Game', 'Games', 42),
+  ('Chess Set', 'Games', 36),
+  ('Playing Cards', 'Games', 9),
+  ('Jigsaw Puzzle 1000pc', 'Games', 22),
+  ('Building Blocks', 'Games', 49),
+  ('Dice Set', 'Games', 12);
+
+
+-- Function to generate random test orders (with optional random spread over past days)
+CREATE OR REPLACE FUNCTION public.add_random_orders(
+   num_orders INT DEFAULT 1,
+   days_back  INT DEFAULT 0
+)
+RETURNS INT AS $$
+DECLARE
+   i INT;
+   random_product_id INT;
+   random_quantity INT;
+   random_order_time TIMESTAMP;
+   max_product_id INT;
+   orders_created INT := 0;
+BEGIN
+   SELECT MAX(p.product_id) INTO max_product_id FROM public.products p;
+   FOR i IN 1..num_orders LOOP
+       random_product_id := floor(random() * max_product_id + 1)::INT;
+       random_quantity   := floor(random() * 10 + 1)::INT;
+       IF days_back > 0 THEN
+           random_order_time := now() - (floor(random() * (days_back + 1))::INT || ' days')::INTERVAL;
+       ELSE
+           random_order_time := now();
+       END IF;
+       INSERT INTO public.orders (product_id, quantity, order_time)
+       VALUES (random_product_id, random_quantity, random_order_time);
+       orders_created := orders_created + 1;
+   END LOOP;
+   RETURN orders_created;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Generate 100 orders spread across the last 10 days. If random values not suitable go to step 8 to generate workload.
+SELECT public.add_random_orders(100, 10);
+
+
+
+4. Inspect Existing Partitions Before Retention
+
+SELECT partition_tablename
+FROM partman.show_partitions('public.orders')
+ORDER BY partition_tablename;
+
+
+5. Configure Retention (Delete Old Partitions) & Run Maintenance
+
+Configure pg_partman to drop partitions older than 7 days (retention_keep_table = false), then run maintenance:
+
+UPDATE partman.part_config
+SET
+   retention = '7 days',
+   retention_keep_table = false,  -- false = DROP old partitions
+   retention_keep_index = false
+WHERE parent_table = 'public.orders';
+-- Run maintenance (creates new future partitions up to p_premake & drops partitions > 7 days old)
+CALL partman.run_maintenance_proc();
+-- Or for pg_partman 4.x / single table:
+-- SELECT partman.run_maintenance(p_parent_table => 'public.orders');
+
+
+6. Verify Old Partitions Were Deleted and New Ones Exist
+
+SELECT
+   inhrelid::regclass AS partition_name,
+   pg_get_expr(c.relpartbound, c.oid) AS partition_range
+FROM pg_inherits i
+JOIN pg_class c ON c.oid = i.inhrelid
+WHERE i.inhparent = 'public.orders'::regclass
+ORDER BY partition_name;
+You should see partitions older than 7 days removed, and future partitions up to 4 days ahead created.
+(To automate maintenance on a schedule, run CALL partman.run_maintenance_proc(); periodically via pg_cron or enable pg_partman_bgw.)
+
+
+
+
+7. Row count by partition
+
+postgres=> SELECT
+    c.oid::regclass AS partition_name,
+    COALESCE(s.n_live_tup, 0) AS est_row_count
+FROM pg_inherits i
+JOIN pg_class c ON c.oid = i.inhrelid
+LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+WHERE i.inhparent = 'public.orders'::regclass
+ORDER BY partition_name;
+  partition_name  | est_row_count 
+------------------+---------------
+ orders_p20261128 |          4683
+ orders_p20261129 |          4716
+ orders_p20261130 |          4625
+ orders_p20261201 |          4628
+ orders_p20261202 |          4618
+ orders_p20261203 |          4528
+ orders_p20261204 |          4684
+ orders_p20261205 |          4569
+ orders_p20261206 |          4780
+ orders_p20261207 |          4620
+ orders_p20261208 |          4649
+ orders_p20261209 |             0
+ orders_p20261210 |             0
+ orders_p20261211 |             0
+ orders_p20261212 |             0
+ orders_default   |             0
+(16 rows)
+
+
+
+
+
+
+8. Create workload for dbtm 
+
+
+DO
+$$
+DECLARE
+    v_num_orders      INT := 100;   -- adjust as needed
+    v_days_back       INT := 10;   -- adjust as needed
+    i                 INT;
+    query             TEXT;
+    random_product_id INT;
+    random_quantity   INT;
+    random_order_time TIMESTAMP;
+    max_product_id    INT;
+BEGIN
+    SELECT MAX(p.product_id) INTO max_product_id FROM public.products p;
+
+    FOR i IN 1..v_num_orders LOOP
+        query := 'INSERT INTO public.orders (product_id, quantity, order_time) VALUES ';
+
+        random_product_id := floor(random() * max_product_id + 1)::INT;
+        random_quantity   := floor(random() * 10 + 1)::INT;
+
+        IF v_days_back > 0 THEN
+            random_order_time := now() - (floor(random() * (v_days_back + 1))::INT || ' days')::INTERVAL;
+        ELSE
+            random_order_time := now();
+        END IF;
+
+        query := query || format('(%s, %s, ''%s'');', random_product_id, random_quantity, random_order_time);
+
+        RAISE NOTICE '%', query;
+        -- EXECUTE query; -- uncomment if you also want to run the generated INSERTs
+    END LOOP;
+END;
+$$;
+
+$ vi geninsert.sql -- change v_num_orders, v_days_back
+
+### create the workload
+$ psql -h 10.101.0.3 -U postgres -d  postgres -f geninsert.sql  2>insertpartman.sql
+
+## remove additional character in the insertfile 
+$ sed -i 's/^.*INSERT/\1/'  insertpartman.sql
+
+## run the workload
+$ psql -h 10.101.0.3 -U postgres -d  postgres -f  insertpartman.sql
+
+
+
